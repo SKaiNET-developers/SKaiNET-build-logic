@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Kotlin Gradle plugin 2.4.10 -> 2.4.21, past the fix for the unsafe deserialization of build-cache
+  metadata (CVE-2026-53914, GHSA-r937-wjx7-w2jp, fixed in 2.4.20). The plugin is `compileOnly` for
+  the convention plugins, so a consuming build still runs the Kotlin plugin version it applies
+  itself; this change patches this repository's own build and the API the conventions compile
+  against.
+
 ## [1.1.0] — 2026-09-12
 
 ### Added
