@@ -7,10 +7,9 @@ on:
   push:
     tags:
       - '**'
-  # Manual trigger -- a DRY RUN: the same build and signing, ending in `publishToMavenLocal` on
-  # the runner. It is given no secret: it cannot upload, and it signs with a key it generates
-  # itself, so a run started by hand from any branch never sees release material. Only a tag
-  # push publishes.
+  # Manual trigger -- a DRY RUN: the same build, ending in an unsigned `publishToMavenLocal` on
+  # the runner. It is given no secret: it cannot upload and it signs nothing, so a run started
+  # by hand from any branch never sees release material. Only a tag push publishes.
   workflow_dispatch: {}
 
 permissions: {}
@@ -64,22 +63,9 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
 
-      # Dry run (workflow_dispatch): a throwaway key, made on the runner and gone with it.
-      - name: Dry run — generate a disposable signing key
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          set -euo pipefail
-          export GNUPGHOME="$(mktemp -d)"
-          PASSPHRASE="$(openssl rand -hex 24)"
-          gpg --batch --pinentry-mode loopback --passphrase "$PASSPHRASE" \
-            --quick-generate-key "SKaiNET publish dry run <dry-run@invalid>" rsa3072 sign 1d
-          {
-            echo "ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=$PASSPHRASE"
-            echo "ORG_GRADLE_PROJECT_signingInMemoryKey<<DRY_RUN_KEY_EOF"
-            gpg --batch --pinentry-mode loopback --passphrase "$PASSPHRASE" --armor --export-secret-keys
-            echo "DRY_RUN_KEY_EOF"
-          } >> "$GITHUB_ENV"
-
+      # Unsigned: no key exists in this run, and Maven Local needs no signature.
       - name: Dry run — publish to Maven Local (no upload)
         if: github.event_name == 'workflow_dispatch'
-        run: ./gradlew publishToMavenLocal --no-configuration-cache --stacktrace
+        run: >
+          ./gradlew publishToMavenLocal --no-configuration-cache --stacktrace
+          -PRELEASE_SIGNING_ENABLED=false -PsignAllPublications=false
